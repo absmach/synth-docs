@@ -1,0 +1,119 @@
+---
+title: Accessibility and Responsive Use
+description: "The keyboard, focus, announcement and 320 px/200% reflow contract for the Synth EE workspace, with the evidence behind the qualification."
+---
+
+# Accessibility and Responsive Use
+
+Synth EE targets WCAG 2.2 AA for the SaaS workspace. The qualification covers
+signup, email verification, project creation, the board workspace, diagnostics,
+review, procurement, export, billing, invitations, and the empty, loading,
+failure and denial states.
+
+<Callout type="info" title="What a pass means">
+  A pass means the automated axe scans, the keyboard pass and the 320 px / 200%
+  reflow checks are clean on the tested pages, and every Critical defect in the
+  register is fixed or explicitly accepted. It is not a claim that every page
+  has been checked with a real screen reader; that manual pass is a separate
+  gate.
+</Callout>
+
+## Keyboard and Focus
+
+- The first Tab stop is a **Skip to main content** link. It appears
+  immediately and moves focus to the page's `main` landmark.
+- Every page has one `main` landmark, a page title and, where it applies, one
+  `h1`.
+- Buttons, links, form fields, menus, dialogs, view tabs and focusable scroll
+  regions paint a visible focus indicator. This includes the scrollable tables
+  and logs, and the workspace footer status controls.
+- Dialogs keep focus inside, focus the first useful control, and return focus
+  to the trigger when they close.
+- The command palette is the keyboard route to every tool: `Ctrl-K` / `Cmd-K`,
+  type the tool name, then Enter.
+
+![The Invitations table with a visible keyboard focus ring on its scroll region](/screenshots/enterprise/23-accessibility-invitations-focus.png)
+
+## Status and Announcements
+
+Status is not carried by colour alone, and a change that happens without a page
+navigation is announced in a live region. The qualified journeys include:
+
+- Build state, a failed build, approval required and stale checks.
+- Going offline and reconnecting.
+- An expired session, with a sign-in message and a return path.
+- A completed download or export.
+- Form errors and refusals that explain what happened and what to do next.
+
+## Responsive Layout
+
+The workspace reflows at 320 CSS px and at 200% browser zoom. It does not
+require horizontal scrolling on the qualified pages, and enlarged text stays
+inside the viewport.
+
+The checks below start with the failure the layout has to survive: a
+176-character email on the signup verification screen.
+
+![The signup verification panel with a 176-character email at 320 px](/screenshots/enterprise/24-accessibility-signup-long-email.png)
+
+The projects page keeps its search, board actions and cards inside the
+viewport at 320 px.
+
+![The projects page at 320 px](/screenshots/enterprise/25-accessibility-projects-320.png)
+
+In the board workspace, the Checks findings and build log remain scrollable
+keyboard stops instead of collapsing to zero height.
+
+![The Checks findings and build log at 320 px](/screenshots/enterprise/26-accessibility-checks-320.png)
+
+The export dialog fits the viewport, keeps focus on a visible artifact row, and
+moves its actions into the visible area.
+
+![The export dialog at 320 px](/screenshots/enterprise/27-accessibility-export-320.png)
+
+## Qualification Result
+
+| Acceptance criterion                                      | Result   |
+| :-------------------------------------------------------- | :------- |
+| Critical flows are keyboard usable                        | **Pass** |
+| Status is announced and not colour-only                   | **Pass** |
+| No critical page needs horizontal scrolling at 320 px     | **Pass** |
+| UI is legible at 200% zoom                                | **Pass** |
+| Every Critical defect is linked or explicitly accepted    | **Pass** |
+
+The evidence covers:
+
+| Surface                     | Viewports                                                     | Browsers                                                    |
+| :-------------------------- | :------------------------------------------------------------ | :---------------------------------------------------------- |
+| Mocked workspace and pages  | 1280 × 800, 390 × 844, 320 × 568, 200% and text-only          | Chromium, Firefox, WebKit                                   |
+| Real-stack journeys         | 1280 × 800, 390 × 844, 320 × 568                              | Chromium; Firefox and WebKit where local cookies allow      |
+| Manual browser pass         | 1280 × 800, 390 × 844, 320 × 568                              | Chromium                                                    |
+
+## Reproduce the Checks
+
+Run from the SaaS repository:
+
+```bash
+cd apps/web
+npx tsc -b
+npm test
+npx playwright test -c a11y/playwright.config.ts --project=chromium
+```
+
+The mocked suite starts its own preview server on port 4174 and builds
+`a11y/.dist`. The real-stack journeys need the local Compose stack running:
+
+```bash
+npx playwright test -c real-stack/playwright.config.ts --workers=1
+```
+
+## Known Limits
+
+- Real screen readers (NVDA, VoiceOver, TalkBack) and physical iOS and Android
+  devices are not covered by the automated suite. The manual screen-reader
+  pass remains a separate gate.
+- WebKit cannot keep the local stack's `Secure` cookies over
+  `http://localhost`, so signed-in real-stack journeys run on Chromium; mocked
+  WebKit coverage is complete.
+- The accessibility qualification is a regression suite, not a substitute for
+  an accessibility audit of a custom theme or a customer-specific deployment.
