@@ -1,0 +1,218 @@
+---
+title: First-Time-Engineer Usability Pilot
+description: "A facilitator dry run of the first-time-engineer study: tasks, severity-ranked findings, state-vocabulary comprehension, and launch thresholds."
+---
+
+# First-Time-Engineer Usability Pilot
+
+<Callout type="warn" title="What this is, and what it is not">
+  This is a facilitator dry run of the first-time-engineer study script. An AI
+  agent played a first-time engineer and drove the local Docker stack through a
+  browser. It is **not** the independent participant study: n = 1, no human
+  participants, and nobody rated their own confidence. Use it to fix the
+  obvious problems before recruiting people, and to tune the script. Do not
+  cite it as evidence that the UX is production-ready.
+</Callout>
+
+## Setup
+
+| Item          | Value                                                                                                  |
+| :------------ | :----------------------------------------------------------------------------------------------------- |
+| Stack         | Local `docker compose` (saas, atom, agent-worker, kicad-renderer, temporal)                            |
+| Release       | `synth_saas` **0.1.4**; `main` was at 0.1.6 when this was written. Re-check the findings on 0.1.6+.    |
+| Account       | A new pilot account, invited by the facilitator (see F1)                                               |
+| Persona       | First-time engineer, Class-A sensor/controller board                                                   |
+| Agent model   | `openai/gpt-4o-mini` through OpenRouter                                                                |
+| Browser       | 1872 × 943 viewport, clean profile                                                                     |
+
+The brief used, verbatim:
+
+> A compact 40 x 30 mm sensor board powered from USB-C 5V. It has a
+> microcontroller, a temperature and humidity sensor on I2C, a UART debug
+> header, a status LED, and four M2.5 mounting holes in the corners.
+
+## Task Results
+
+Scoring follows the study script: **S** = uncoached success, **H** = success
+after help, **P** = partial, **F** = failure.
+
+| #   | Task                                   | Result          | Time        | Notes                                                                                                 |
+| :-- | :------------------------------------- | :-------------- | :---------- | :---------------------------------------------------------------------------------------------------- |
+| 0   | Sign up                                | **H**           | —           | The form asks for an invite code but has no field for it. The facilitator created an invite out of band (F1). |
+| 1   | Orient                                 | **S**           | < 10 s      | “What will you build next?” makes the next action obvious.                                            |
+| 2   | Brief and inspect assumptions          | **P**           | ~30 s       | You cannot review assumptions before you submit: **Build my board** starts generating immediately (F7). |
+| 3   | First valid proposal                   | **S** (slow)    | **~9.5 min**| The header said “Queued” the whole time the agent was working (F4).                                   |
+| 4   | Tell proposal from accepted revision   | **F**           | —           | The header showed “v2 · Completed” and the timeline “v2 Revision saved” before acceptance (F3).        |
+| 5   | Review Checks and decide if blocked    | **F**           | —           | Release said “Blocked — Erc not clean” next to “ERC Clean, 0 errors, Blocking 0” (F2).              |
+| 6   | Correct a diagnostic                   | **P**           | ~10 min     | The sensor rail and UART header were fixed. The size and pull-up requests were ignored (F6).          |
+| 7   | Recover from a reload                  | **S**           | —           | The run and accepted revision survived; several panels were stale until the reload (F5).              |
+| 8   | Compare artifacts                      | **F**           | —           | Versions has no diff or compare control and labels the unaccepted proposal “Current” (F3).            |
+| 9   | Decide whether the board is fabricable | **S** for the decision, **F** for understanding | — | Delivery said Blocked, but the persona could not tell what Synth proved (F0). |
+
+**Time to first valid proposal: ~9.5 min.** **Time to first reviewed
+(accepted) artifact: ~11 min.**
+
+## Findings
+
+### Critical
+
+**F0. “ERC Clean / DRC Clean” on an electrically unsafe board, while the
+source makes false safety claims.**
+
+The accepted v2 source wires `U2` (BME680) `vdd` and `vddio` straight to
+`J1.vbus` (5 V). The BME680 is a 1.71–3.6 V part. There is no regulator, yet
+the group note says “Fused, reverse-protected 5 V in; LDO with input and output
+bypass”. That note survived into v3, which also has no fuse and no reverse
+protection. Five parallel I²C pull-up pairs pull up to 5 V. The UART header the
+brief asked for came out as an I²C/power header (J3 = VBUS, GND, SDA, SCL).
+Every summary surface still shows **ERC Clean** and, after acceptance, **DRC
+Clean**. A novice reads “Clean” as “electrically correct”.
+
+*Change:* add a rail-voltage and absolute-maximum check, and a check that group
+`notes` claims match real parts. Rename the badges so they say what was proven,
+for example “Rules ERC: 0 errors — electrical intent not verified”.
+
+![Checks after acceptance: ERC and DRC Clean while Release is blocked](/screenshots/enterprise/32-usability-after-accept.png)
+
+**F1. Signup asks for an invite code it gives you no way to enter.**
+
+With the beta invite gate on, submitting `/app/signup` turns all three fields
+red and says “Synth is in private beta. Enter your invite code.” There is no
+invite-code field; the page only reads `?invite_code=` from the URL. Someone
+who reaches signup without the emailed link is stuck.
+
+*Change:* add an invite-code field, or replace the error with “Use the link in
+your invite email / request access”. Do not mark valid fields as errors.
+
+![Signup asks for an invite code with no field for it](/screenshots/enterprise/28-usability-signup-invite.png)
+
+### High
+
+**F2. Release says “Blocked — Erc not clean” while ERC says “Clean, 0 errors”.**
+
+The Checks summary contradicts itself: Compiler ERC is Clean, the filter says
+Blocking 0, and Release is Blocked with “Erc not clean”. The contradiction is
+still there after acceptance.
+
+![Checks: Clean ERC, zero blocking, blocked release](/screenshots/enterprise/31-usability-checks-contradiction.png)
+
+**F3. You cannot tell the candidate from the accepted revision.**
+
+Before acceptance, the header shows a green **“v2 · Completed”** and the
+timeline shows **“v2 Revision saved”**. The approval card says “Accepting
+persists this source as a revision”, which implies it has not been saved yet.
+After the second run, the header shows **“v3 · Completed”** for an unaccepted
+proposal. In Versions, the **Proposed** revision is badged **Current**, and the
+Accepted one is not. Versions uses hashes (`2521aed8`) while chat uses
+`v1/v2/v3`, and nothing maps one to the other. There is no compare or diff.
+
+![Proposal card says v2 saved before acceptance](/screenshots/enterprise/30-usability-proposal-card.png)
+
+![Versions labels the proposed revision Current](/screenshots/enterprise/35-usability-versions-proposed-current.png)
+
+**F4. Run status is shown three different ways at once, and none of them is
+“running”.**
+
+For about 9.5 minutes the header said **Queued**, the activity panel said
+**Created**, the run steps listed a dozen **completed** steps, and the compiler
+output said “Job queued for physical synthesis worker pool”. An unexplained
+orange **fallback** badge appeared. During the second run the header kept
+showing the previous “v2 · Completed”, and the sidebar showed “Queued ·
+Untitled design” until the page was reloaded.
+
+![Queued, Created and completed steps at the same time](/screenshots/enterprise/29-usability-queued-activity.png)
+
+**F5. Delivery and Checks are stale until you reload.**
+
+Right after acceptance, Delivery showed ERC, DRC and Manufacturing as **Not
+attested**, with seven blockers. After a reload it showed **Clean / Clean /
+Attested** with two blockers. Checks also swapped its 10 compiler warnings
+(ESD, reverse polarity, anomaly, supply) for 18 KiCad library warnings. The ESD
+and reverse-polarity warnings disappeared from view although nothing fixed
+them.
+
+![Delivery before the reload](/screenshots/enterprise/33-usability-delivery-before-reload.png)
+
+![Delivery after the reload](/screenshots/enterprise/34-usability-delivery-after-reload.png)
+
+**F6. Hard constraints from the brief are dropped without any warning.**
+
+The brief asked for 40 × 30 mm. v2 came out at 61.1 × 49.1 mm. An explicit
+“The board must be 40 x 30 mm” follow-up produced v3 at **67.1 × 53.1 mm**.
+“Keep only one pair of I2C pull-ups” left two pairs. Neither Checks nor the
+approval card mentions an unmet requirement.
+
+*Change:* treat size limits and explicit “must” statements in the brief as
+checked requirements, and show met/unmet on the approval card.
+
+### Medium
+
+**F7. You cannot inspect assumptions before submitting.** **Build my board**
+generates right away. The script's “inspect assumptions” step has no surface;
+Details and Architecture only exist after generation.
+
+**F8. The download error blames the user's role.** Clicking **Manufacturing
+zip** on the owner's own board returned HTTP 403 with the toast “Your role in
+this workspace does not allow this”. The real reason is most likely the release
+gate. Separately, the JLCPCB panel says “Download the manufacturing zip above
+and order through JLCPCB directly” while the release is Blocked.
+
+**F9. Diagnostics speak to developers.** Fixes say “add mpn/lcsc_pn to
+`registry/parts/**/mounting_hole_m2_5.synth.toml`” and “anomaly score of -0.879
+(< 0.0 baseline boundary)”. `E-SYNTH-ESD-001` codes show up as **Warning**.
+Blockers such as “Procurement not frozen” do not link to the action that clears
+them.
+
+**F10. Chat mode is easy to miss.** The composer defaults to **Ask**, which
+only answers. Changing the design needs **Agent**, behind a small dropdown, and
+the mode goes back to Ask after a reload.
+
+### Low
+
+- The 4.5–10 minute runs give no time estimate or progress percentage.
+- The local stack sent verification mail through the production SMTP relay,
+  not Mailpit. Study accounts got in only because unverified email login was
+  allowed.
+
+## Comprehension of the State Vocabulary
+
+| Term      | Seen?                                             | Understood unaided? | Why                                                                 |
+| :-------- | :------------------------------------------------ | :------------------ | :------------------------------------------------------------------ |
+| candidate | Yes (“Candidate ready for review”)                | Partly              | Contradicted by “v2 Revision saved” and “Completed” (F3).           |
+| accepted  | Yes (Versions)                                    | No                  | Versions calls the proposed revision “Current”.                     |
+| physical  | Yes (“Physical DRC”, “Physical materialization complete”) | No        | Never explained.                                                    |
+| stale     | Not shown                                         | —                   | Stale panels were never labelled stale (F5).                        |
+| blocked   | Yes                                               | Partly              | The reason contradicts the evidence (F2).                           |
+| unknown   | Yes (Delivery copy)                               | Yes                 | The copy explains that an unknown stage blocks release.             |
+| ready     | Not reached                                       | —                   | Release stayed Blocked locally because procurement and cost were unavailable. |
+
+## What Worked
+
+- Orientation: the first screen makes the next action obvious.
+- Delivery refuses to promote unknown to pass and lists its blockers.
+- The run survived a mid-run reload, and the accepted revision stayed intact.
+- The Agent correction run fixed the 5 V sensor rail and the UART header when
+  asked explicitly.
+
+## Proposed Launch Thresholds
+
+For the real study:
+
+1. 0 of 6 participants believe a “Clean” badge means the board is electrically
+   safe when a known rail-voltage violation exists (F0).
+2. 5 of 6 correctly say whether the shown revision is a candidate or accepted,
+   on the first try (F3).
+3. 5 of 6 correctly say whether release is blocked and why, with no
+   contradictory evidence on screen (F2).
+4. Median time to first valid proposal ≤ 5 min, with a visible running state
+   throughout (F4).
+5. Every unmet hard constraint from the brief is visible on the approval card
+   (F6).
+
+## Next Steps
+
+1. Fix F0–F3 and re-run this script against 0.1.6+ to re-check F4 and F5.
+2. Fix the signup path (F1) so a clean participant account needs no facilitator
+   backdoor.
+3. Recruit the six participants (2 novice, 2 experienced PCB designers,
+   2 reviewers) and run the moderated protocol. This pilot does not replace it.
